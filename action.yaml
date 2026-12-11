@@ -1,7 +1,7 @@
 name: Auto Bump Versions
 description: >
-  Automate bump versions in `CHANGELOG.md` (`Keep a Changelog` format) and
-  other files, then commit and push changes.
+  Validate and bump versions in CHANGELOG.md (Keep a Changelog) and optional
+  BumpVer targets, then commit and push changes safely.
 author: Alireza Hosseini
 branding:
   icon: chevron-up
@@ -9,72 +9,99 @@ branding:
 
 inputs:
   github-token:
-    description: GitHub token.
+    description: GitHub token with permission to read releases and push commits.
     required: true
 
   new-version:
     description: >
-      The version to be bumped. If missing guess the new version using section
-      names in unreleased changes of `CHANGELOG.md` (`Keep a Changelog`
-      format).
+      Explicit SemVer target (for example 1.2.3). When omitted, inferred from
+      Keep a Changelog subsections under [Unreleased].
     required: false
+    default: ""
 
   use-bumpver:
     description: >
-      If use `BumpVer` to bump local version in files other than
-      `CHANGELOG.md`. If this is `true` your project root must contain
-      `bumpver.toml` file.
+      Synchronize versions in additional files using BumpVer (requires
+      bumpver.toml or [tool.bumpver] in pyproject.toml).
     required: false
-    default: false
+    default: "false"
+
+  changelog-path:
+    description: Path to the Keep a Changelog file relative to the workspace.
+    required: false
+    default: "CHANGELOG.md"
+
+  dry-run:
+    description: >
+      When true, validate and compute the next version without modifying files
+      or committing/pushing changes.
+    required: false
+    default: "false"
+
+  commit-message:
+    description: >
+      Commit message template when pushing changes. Supports `{version}`
+      placeholder.
+    required: false
+    default: "Bump version to {version}"
 
 outputs:
   new-version:
     description: >
-      New bumped version. If `new-version` input is missing, is the guessed
-      version.
-    value: ${{ steps.bump-changelog.outputs.new-version }}
+      Bumped (or computed in dry-run mode) semantic version string.
+    value: ${{ steps.bump-versions.outputs.new-version }}
 
 runs:
   using: composite
   steps:
-    - name: Install dependencies
-      run: >
-        python3 -m pip install
-        -r ${{ github.action_path }}/requirements/main.txt
+    - name: Set up isolated environment
       shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        VENV_DIR="${RUNNER_TEMP}/auto-bump-versions-venv"
+        python3 -m venv "${VENV_DIR}"
+        "${VENV_DIR}/bin/python" -m pip install --upgrade --quiet pip
+        "${VENV_DIR}/bin/python" -m pip install --quiet "${ACTION_PATH}"
 
-    - name: Validate current, new and GitHub version
+    - name: Validate local, target, and GitHub release versions
       id: validate-versions
-      run: >
-        python3 ${{ github.action_path }}/scripts/validate_versions.py
-        ${{ inputs.github-token }}
-        ${{ github.repository }}
-        ${{ inputs.new-version }}
       shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        AUTO_BUMP_NEW_VERSION: ${{ inputs.new-version }}
+        AUTO_BUMP_CHANGELOG_PATH: ${{ inputs.changelog-path }}
+      run: |
+        set -euo pipefail
+        "${RUNNER_TEMP}/auto-bump-versions-venv/bin/auto-bump-versions" validate
 
-    - name: Bump `CHANGELOG.md`
-      id: bump-changelog
-      run: >
-        python3 ${{ github.action_path }}/scripts/bump_changelog.py
-        ${{ inputs.new-version }}
+    - name: Bump changelog and optional BumpVer targets
+      id: bump-versions
       shell: bash
-
-    - name: Show new version
-      run: echo new-version=${{ steps.bump-changelog.outputs.new-version }}
-      shell: bash
-
-    - name: Bump other files
-      if: inputs.use-bumpver == 'true'
-      run: >
-        bumpver update --no-fetch --set-version
-        ${{ steps.bump-changelog.outputs.new-version }}
-      shell: bash
+      env:
+        AUTO_BUMP_NEW_VERSION: ${{ inputs.new-version }}
+        AUTO_BUMP_CHANGELOG_PATH: ${{ inputs.changelog-path }}
+        AUTO_BUMP_USE_BUMPVER: ${{ inputs.use-bumpver }}
+        AUTO_BUMP_DRY_RUN: ${{ inputs.dry-run }}
+      run: |
+        set -euo pipefail
+        "${RUNNER_TEMP}/auto-bump-versions-venv/bin/auto-bump-versions" bump
 
     - name: Commit and push changes
-      run: |
-        git config user.name github-actions[bot]
-        git config user.email github-actions[bot]@users.noreply.github.com
-        git commit -am "Bump version" --author=\
-        "${{ github.actor }} <${{ github.actor }}@users.noreply.github.com>"
-        git push
+      if: inputs.dry-run != 'true'
       shell: bash
+      env:
+        NEW_VERSION: ${{ steps.bump-versions.outputs.new-version }}
+        COMMIT_TEMPLATE: ${{ inputs.commit-message }}
+        GITHUB_ACTOR: ${{ github.actor }}
+      run: |
+        set -euo pipefail
+        COMMIT_MSG="${COMMIT_TEMPLATE//\{version\}/${NEW_VERSION}}"
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+        git add -A
+        git commit -m "${COMMIT_MSG}" \
+          --author="${GITHUB_ACTOR} <${GITHUB_ACTOR}@users.noreply.github.com>"
+        git push

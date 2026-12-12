@@ -51,7 +51,7 @@ jobs:
           pytest --cov --cov-report=term-missing --cov-report=xml
           --cov-fail-under=100 --enforce-test-budget
       - name: Upload coverage to Codecov
-        if: matrix.python-version == '3.14'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.python-version == '3.14'
         uses: codecov/codecov-action@v5
         with:
           files: ./coverage.xml

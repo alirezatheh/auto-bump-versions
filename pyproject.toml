@@ -1,0 +1,97 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "auto-bump-versions"
+version = "2.0.0"
+description = "GitHub Action and CLI to validate and bump Keep a Changelog and BumpVer versions with Clean Architecture and CQRS."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [
+    { name = "Alireza Hosseini", email = "alirezatheh@gmail.com" },
+]
+keywords = [
+    "github-actions",
+    "semantic-versioning",
+    "changelog",
+    "keep-a-changelog",
+    "bumpver",
+    "release-automation",
+    "versioning",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Build Tools",
+    "Topic :: Software Development :: Version Control :: Git",
+    "Typing :: Typed",
+]
+dependencies = [
+    "bumpver>=2023.1129",
+    "httpx>=0.27,<1",
+    "inject>=5.2,<6",
+    "typer>=0.12,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "build==1.6.1",
+    "mypy==2.4.1",
+    "pre-commit==4.7.0",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "radon==6.0.1",
+]
+
+[project.urls]
+Homepage = "https://github.com/alirezatheh/auto-bump-versions"
+Documentation = "https://github.com/alirezatheh/auto-bump-versions#readme"
+Repository = "https://github.com/alirezatheh/auto-bump-versions"
+Issues = "https://github.com/alirezatheh/auto-bump-versions/issues"
+Changelog = "https://github.com/alirezatheh/auto-bump-versions/blob/main/CHANGELOG.md"
+
+[project.scripts]
+auto-bump-versions = "auto_bump_versions.presentation.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/auto_bump_versions"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --import-mode=importlib"
+
+[tool.coverage.run]
+branch = true
+source = ["src/auto_bump_versions"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = [
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+    "^\\s*\\.\\.\\.\\s*$",
+    "if TYPE_CHECKING:",
+    "@overload",
+]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+files = ["src/auto_bump_versions"]
+
+[[tool.mypy.overrides]]
+module = ["inject", "inject.*"]
+ignore_missing_imports = true

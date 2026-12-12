@@ -8,7 +8,8 @@ import inject
 from auto_bump_versions.application.interfaces.github_release_gateway import (
     IGitHubReleaseGateway,
 )
-from auto_bump_versions.application.queries.base import IQuery, IQueryHandler
+from auto_bump_versions.application.mediator import Mediator
+from auto_bump_versions.application.queries.base import IQueryHandler
 from auto_bump_versions.domain.changelog_domain_service import (
     get_latest_version,
     resolve_target_version,
@@ -19,7 +20,7 @@ from auto_bump_versions.domain.models import ValidationResult
 
 
 @dataclass(frozen=True)
-class ValidateVersionsQuery(IQuery):
+class ValidateVersionsQuery:
     """Read-only query to verify version parity and monotonic progression."""
 
     repository: str
@@ -28,6 +29,7 @@ class ValidateVersionsQuery(IQuery):
     new_version: str | None = None
 
 
+@Mediator.register
 class ValidateVersionsQueryHandler(
     IQueryHandler[ValidateVersionsQuery, ValidationResult]
 ):

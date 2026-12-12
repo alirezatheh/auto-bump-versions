@@ -11,12 +11,7 @@ from auto_bump_versions.application.interfaces.output_writer import IOutputWrite
 from auto_bump_versions.application.interfaces.version_sync_gateway import (
     IVersionSyncGateway,
 )
-from auto_bump_versions.application.mediator import Mediator
-from auto_bump_versions.di import (
-    DIContainer,
-    override_dependencies,
-    register_handlers,
-)
+from auto_bump_versions.di import DIContainer, override_dependencies
 from auto_bump_versions.presentation.facade import bump_versions, validate_versions
 
 
@@ -32,7 +27,6 @@ def test_facade_dispatches_validate_and_bump_through_mediator(
     version_sync = MagicMock(spec=IVersionSyncGateway)
     output_writer = MagicMock(spec=IOutputWriter)
     container = DIContainer(
-        mediator=register_handlers(Mediator()),
         github_release_gateway=github_gateway,
         version_sync_gateway=version_sync,
         output_writer=output_writer,

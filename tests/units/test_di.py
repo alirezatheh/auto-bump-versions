@@ -11,20 +11,17 @@ from auto_bump_versions.application.interfaces.output_writer import IOutputWrite
 from auto_bump_versions.application.interfaces.version_sync_gateway import (
     IVersionSyncGateway,
 )
-from auto_bump_versions.application.mediator import Mediator
 from auto_bump_versions.di import (
     DIContainer,
     create_default_container,
     ensure_configured,
     get_default_container,
-    get_mediator,
     override_dependencies,
-    register_handlers,
 )
 
 
-def test_default_container_is_cached_and_configures_mediator() -> None:
-    """Ensure default container singleton wires `inject` and `Mediator`."""
+def test_default_container_is_cached_and_configures_inject() -> None:
+    """Ensure default container singleton wires `inject` bindings."""
     inject.clear()
     first = get_default_container()
     second = get_default_container()
@@ -32,13 +29,12 @@ def test_default_container_is_cached_and_configures_mediator() -> None:
     assert first is second
     ensure_configured()
     ensure_configured()
-    assert get_mediator() is first.mediator
+    assert inject.instance(IGitHubReleaseGateway) is first.github_release_gateway
 
 
 def test_override_dependencies_replaces_and_restores_bindings() -> None:
     """Temporarily replace interface bindings and restore defaults on exit."""
     custom = DIContainer(
-        mediator=register_handlers(Mediator()),
         github_release_gateway=MagicMock(spec=IGitHubReleaseGateway),
         version_sync_gateway=MagicMock(spec=IVersionSyncGateway),
         output_writer=MagicMock(spec=IOutputWriter),
@@ -50,5 +46,8 @@ def test_override_dependencies_replaces_and_restores_bindings() -> None:
         assert inject.instance(IVersionSyncGateway) is custom.version_sync_gateway
         assert inject.instance(IOutputWriter) is custom.output_writer
 
-    assert inject.instance(Mediator) is get_default_container().mediator
+    assert (
+        inject.instance(IGitHubReleaseGateway)
+        is get_default_container().github_release_gateway
+    )
     assert isinstance(create_default_container(), DIContainer)

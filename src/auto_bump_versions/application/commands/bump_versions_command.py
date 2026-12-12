@@ -6,11 +6,12 @@ from pathlib import Path
 
 import inject
 
-from auto_bump_versions.application.commands.base import ICommand, ICommandHandler
+from auto_bump_versions.application.commands.base import ICommandHandler
 from auto_bump_versions.application.interfaces.output_writer import IOutputWriter
 from auto_bump_versions.application.interfaces.version_sync_gateway import (
     IVersionSyncGateway,
 )
+from auto_bump_versions.application.mediator import Mediator
 from auto_bump_versions.domain.changelog_domain_service import (
     get_latest_version,
     release_changelog,
@@ -21,7 +22,7 @@ from auto_bump_versions.domain.models import BumpResult
 
 
 @dataclass(frozen=True)
-class BumpVersionsCommand(ICommand):
+class BumpVersionsCommand:
     """Command to bump the changelog, sync BumpVer, and emit output."""
 
     changelog_path: Path = Path("CHANGELOG.md")
@@ -31,6 +32,7 @@ class BumpVersionsCommand(ICommand):
     release_date: date | None = None
 
 
+@Mediator.register
 class BumpVersionsCommandHandler(ICommandHandler[BumpVersionsCommand, BumpResult]):
     """Execute changelog release promotion, BumpVer sync, and output."""
 

@@ -4,8 +4,10 @@ import ast
 from pathlib import Path
 
 import auto_bump_versions
-from auto_bump_versions.application.mediator import Mediator
-from auto_bump_versions.di import register_handlers
+from auto_bump_versions.application.mediator import (
+    Mediator,
+    ensure_handlers_registered,
+)
 
 _PACKAGE_ROOT = Path(auto_bump_versions.__file__).resolve().parent
 _EXTERNAL_ADAPTER_LIBRARIES = frozenset({"httpx", "typer", "bumpver"})
@@ -144,7 +146,7 @@ def test_every_application_interface_is_implemented_by_infrastructure_service() 
 
 
 def test_every_command_and_query_handler_is_registered_in_mediator() -> None:
-    """Verify every CQRS handler class is wired by `register_handlers`."""
+    """Verify every CQRS handler is decorated with `@Mediator.register`."""
     handler_dirs = (
         _PACKAGE_ROOT / "application" / "commands",
         _PACKAGE_ROOT / "application" / "queries",
@@ -161,14 +163,16 @@ def test_every_command_and_query_handler_is_registered_in_mediator() -> None:
                     bases = {_base_name(base) for base in node.bases}
                     if bases & _HANDLER_BASE_NAMES:
                         discovered.add(node.name)
+                        decorators = [ast.unparse(d) for d in node.decorator_list]
+                        assert (
+                            "Mediator.register" in decorators
+                        ), f"Handler {node.name} missing @Mediator.register"
 
-    mediator: Mediator[object] = register_handlers(Mediator())
-    registered_names = {cls.__name__ for cls in mediator._command_handlers.values()} | {
-        cls.__name__ for cls in mediator._query_handlers.values()
-    }
+    ensure_handlers_registered()
+    registered_names = {cls.__name__ for cls in Mediator.registered_handlers().values()}
 
     assert discovered
-    assert discovered == registered_names
+    assert discovered.issubset(registered_names)
 
 
 def test_public_exports_are_complete() -> None:

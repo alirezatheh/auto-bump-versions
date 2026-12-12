@@ -1,69 +1,110 @@
 """Unit tests for the in-process CQRS `Mediator`."""
 
+import asyncio
+from collections.abc import Generator
 from dataclasses import dataclass
+from typing import Any
 
 import pytest
 
-from auto_bump_versions.application.commands.base import ICommand, ICommandHandler
+from auto_bump_versions.application import mediator as mediator_module
+from auto_bump_versions.application.commands.base import ICommandHandler
 from auto_bump_versions.application.mediator import (
-    HandlerAlreadyRegisteredError,
     HandlerNotFoundError,
+    InvalidHandlerError,
+    InvalidRequestError,
     Mediator,
+    ensure_handlers_registered,
+    register_handlers,
 )
-from auto_bump_versions.application.queries.base import IQuery, IQueryHandler
+from auto_bump_versions.application.queries.base import IQueryHandler
 
 
 @dataclass(frozen=True)
-class _SampleCommand(ICommand):
+class _SampleCommand:
     value: int
 
 
-class _SampleCommandHandler(ICommandHandler[_SampleCommand, int]):
-    def handle(self, command: _SampleCommand) -> int:
-        """Implementation of abstract method."""
-        return command.value * 2
-
-
 @dataclass(frozen=True)
-class _SampleQuery(IQuery):
+class _SampleQuery:
     text: str
 
 
-class _SampleQueryHandler(IQueryHandler[_SampleQuery, str]):
-    def handle(self, query: _SampleQuery) -> str:
-        """Implementation of abstract method."""
-        return query.text.upper()
+@dataclass(frozen=True)
+class _UnknownRequest:
+    pass
+
+
+@pytest.fixture(autouse=True)
+def _restore_handlers() -> Generator[None, None, None]:
+    snapshot = dict(mediator_module.__handlers__)
+    yield
+    mediator_module.__handlers__.clear()
+    mediator_module.__handlers__.update(snapshot)
 
 
 def test_mediator_dispatches_registered_command_and_query() -> None:
     """Execute registered command and query handlers cleanly."""
-    mediator: Mediator[object] = Mediator()
-    mediator.register_command_handler(_SampleCommand, _SampleCommandHandler)
-    mediator.register_query_handler(_SampleQuery, _SampleQueryHandler)
 
-    assert mediator.send(_SampleCommand(21)) == 42
-    assert mediator.query(_SampleQuery("ok")) == "OK"
+    @Mediator.register
+    class _SampleCommandHandler(ICommandHandler[_SampleCommand, int]):
+        def handle(self, command: _SampleCommand) -> int:
+            """Implementation of abstract method."""
+            return command.value * 2
+
+    @Mediator.register
+    class _DuplicateHandler(ICommandHandler[_SampleCommand, int]):
+        def handle(self, command: _SampleCommand) -> int:
+            """Implementation of abstract method."""
+            return 0
+
+    @Mediator.register
+    class _AsyncQueryHandler(IQueryHandler[_SampleQuery, Any]):
+        async def handle(self, query: _SampleQuery) -> str:
+            """Implementation of abstract method."""
+            return query.text.upper()
+
+    assert Mediator.registered_handlers()[_SampleCommand] is _SampleCommandHandler
+    assert _DuplicateHandler is not _SampleCommandHandler
+    assert Mediator.send(_SampleCommand(21)) == 42
+    assert asyncio.run(Mediator.send_async(_SampleCommand(21))) == 42
+    assert asyncio.run(Mediator.send_async(_SampleQuery("ok"))) == "OK"
+    with pytest.raises(InvalidHandlerError):
+        Mediator.send(_SampleQuery("ok"))
 
 
-def test_mediator_rejects_duplicate_registrations() -> None:
-    """Raise `HandlerAlreadyRegisteredError` on duplicate registrations."""
-    mediator: Mediator[object] = Mediator()
-    mediator.register_command_handler(_SampleCommand, _SampleCommandHandler)
-    mediator.register_query_handler(_SampleQuery, _SampleQueryHandler)
+def test_mediator_validation_and_builtin_registration() -> None:
+    """Verify validation errors and built-in handler re-registration."""
+    with pytest.raises(InvalidHandlerError):
+        Mediator.register("not-a-class")  # type: ignore[type-var]
 
-    with pytest.raises(HandlerAlreadyRegisteredError):
-        mediator.register_command_handler(_SampleCommand, _SampleCommandHandler)
+    class _MissingHandle:
+        pass
 
-    with pytest.raises(HandlerAlreadyRegisteredError):
-        mediator.register_query_handler(_SampleQuery, _SampleQueryHandler)
+    class _NonFuncHandle:
+        handle = 123
 
+    class _WrongArity:
+        def handle(self) -> None:
+            return None
 
-def test_mediator_raises_when_handler_missing() -> None:
-    """Raise `HandlerNotFoundError` when dispatching unregistered requests."""
-    mediator: Mediator[object] = Mediator()
+    class _UntypedRequest:
+        def handle(self, request: Any) -> None:
+            del request
+
+    for bad in (_MissingHandle, _NonFuncHandle, _WrongArity, _UntypedRequest):
+        with pytest.raises(InvalidHandlerError):
+            Mediator.register(bad)
+
+    with pytest.raises(InvalidRequestError):
+        Mediator.send(None)
 
     with pytest.raises(HandlerNotFoundError):
-        mediator.send(_SampleCommand(1))
+        Mediator.send(_UnknownRequest())
 
-    with pytest.raises(HandlerNotFoundError):
-        mediator.query(_SampleQuery("missing"))
+    mediator_module.__handlers__.clear()
+    ensure_handlers_registered()
+    assert len(Mediator.registered_handlers()) == 2
+    register_handlers()
+    ensure_handlers_registered()
+    assert len(Mediator.registered_handlers()) == 2

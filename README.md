@@ -9,10 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/alirezatheh/auto-bump-versions/actions/workflows/ci.yml"><img src="https://github.com/alirezatheh/auto-bump-versions/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue.svg" alt="Python versions"></a>
-  <a href="https://github.com/alirezatheh/auto-bump-versions/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
-  <a href="https://keepachangelog.com/en/1.1.0/"><img src="https://img.shields.io/badge/changelog-Keep%20a%20Changelog-orange.svg" alt="Keep a Changelog"></a>
+  <a href="https://github.com/alirezatheh/auto-bump-versions/actions/workflows/ci.yml"><img src="https://github.com/alirezatheh/auto-bump-versions/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://codecov.io/gh/alirezatheh/auto-bump-versions"><img src="https://codecov.io/gh/alirezatheh/auto-bump-versions/branch/main/graph/badge.svg" alt="codecov" /></a>
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776ab?logo=python&logoColor=white" alt="Python 3.11-3.14" /></a>
 </p>
 
 ---

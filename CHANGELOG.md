@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-12
+
 ### Changed
 - Rebuilt package with Clean Architecture, CQRS mediator, `inject` DI container, and Typer CLI (`auto-bump-versions`) targeting Python 3.11-3.14.
 - Replaced private `keepachangelog` internals with a pure, strictly typed Keep a Changelog domain parser, version guesser, and link updater.
@@ -25,5 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial GitHub Action release supporting Keep a Changelog bumping and optional BumpVer synchronization.
 
-[unreleased]: https://github.com/alirezatheh/auto-bump-versions/compare/v1.0.0...HEAD
+[unreleased]: https://github.com/alirezatheh/auto-bump-versions/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/alirezatheh/auto-bump-versions/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/alirezatheh/auto-bump-versions/releases/tag/v1.0.0
